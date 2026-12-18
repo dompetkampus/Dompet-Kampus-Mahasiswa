@@ -1,0 +1,1482 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>KantinKu - Pesan Makanan Favoritmu dengan Mudah</title>
+  <meta name="description" content="Aplikasi pemesanan makanan kantin online dengan 10 gerai pilihan, foto menu asli, chat penjual real-time, pembayaran lengkap (QRIS, Bank, E-Wallet), dan pelacakan pesanan." />
+  <meta name="theme-color" content="#1E88E5" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #1E88E5;
+      --primary-dark: #1565C0;
+      --primary-light: #E3F2FD;
+      --accent: #00ACC1;
+      --success: #2E7D32;
+      --success-bg: #E8F5E9;
+      --warning: #F57C00;
+      --danger: #D32F2F;
+      --bg: #F4F7FB;
+      --card: #FFFFFF;
+      --text: #1A202C;
+      --muted: #64748B;
+      --border: #E2E8F0;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background: #DCE6F2; color: var(--text); display: flex; justify-content: center; min-height: 100vh; }
+    .app-shell {
+      width: 100%; max-width: 430px; min-height: 100vh; background: var(--bg);
+      position: relative; box-shadow: 0 12px 40px rgba(15, 23, 42, 0.15);
+      display: flex; flex-direction: column; overflow-x: hidden;
+    }
+    .screen { display: none; flex: 1; flex-direction: column; padding-bottom: 84px; animation: fadeIn 0.22s ease; }
+    .screen.active { display: flex; }
+    .screen.no-nav { padding-bottom: 24px; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Top Bar */
+    .topbar {
+      background: #fff; padding: 14px 18px; display: flex; align-items: center; gap: 12px;
+      position: sticky; top: 0; z-index: 40; border-bottom: 1px solid var(--border);
+    }
+    .topbar-blue {
+      background: linear-gradient(135deg, #1E88E5, #1565C0); color: #fff;
+      padding: 18px 18px 22px; border-bottom-left-radius: 24px; border-bottom-right-radius: 24px;
+    }
+    .btn-back {
+      width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--border);
+      background: #fff; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; font-size: 18px; color: var(--text); flex-shrink: 0;
+    }
+    .topbar h2 { font-size: 17px; font-weight: 700; flex: 1; }
+
+    /* Buttons & Inputs */
+    .btn {
+      width: 100%; padding: 14px 18px; border-radius: 14px; border: none;
+      font-weight: 700; font-size: 15px; cursor: pointer; transition: 0.18s;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; box-shadow: 0 6px 16px rgba(30, 136, 229, 0.28); }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-outline { background: #fff; color: var(--primary); border: 1.5px solid var(--primary); }
+    .btn-sm { padding: 8px 14px; font-size: 13px; border-radius: 10px; width: auto; }
+    .input-group { margin-bottom: 14px; }
+    .input-group label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+    .input-box {
+      width: 100%; padding: 12px 14px; border-radius: 12px; border: 1.5px solid var(--border);
+      background: #fff; font-size: 14px; color: var(--text); outline: none; transition: 0.15s;
+    }
+    .input-box:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(30, 136, 229, 0.12); }
+
+    /* Splash Screen */
+    .splash-wrap {
+      flex: 1; background: linear-gradient(180deg, #90CAF9 0%, #E3F2FD 45%, #FFFFFF 100%);
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      padding: 48px 24px 32px; text-align: center;
+    }
+    .logo-badge {
+      width: 112px; height: 112px; border-radius: 28px; background: #fff;
+      box-shadow: 0 12px 28px rgba(30, 136, 229, 0.22); display: flex; align-items: center;
+      justify-content: center; margin: 0 auto 16px; overflow: hidden; padding: 6px;
+    }
+    .logo-badge img {
+      width: 100%; height: 100%; object-fit: cover; border-radius: 22px;
+    }
+
+    /* Cards & Grids */
+    .card {
+      background: #fff; border-radius: var(--radius); padding: 16px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); border: 1px solid rgba(226, 232, 240, 0.7);
+      margin-bottom: 12px;
+    }
+    .section { padding: 14px 16px 0; }
+    .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .section-title { font-size: 15px; font-weight: 700; }
+    .link-btn { color: var(--primary); font-size: 13px; font-weight: 600; background: none; border: none; cursor: pointer; }
+
+    /* Mode Toggle */
+    .mode-pill {
+      display: grid; grid-template-columns: 1fr 1fr; background: rgba(255,255,255,0.2);
+      padding: 4px; border-radius: 12px; margin-top: 12px; gap: 4px;
+    }
+    .mode-pill button {
+      border: none; padding: 9px; border-radius: 9px; font-size: 13px; font-weight: 700;
+      cursor: pointer; background: transparent; color: #fff; transition: 0.15s;
+    }
+    .mode-pill button.active { background: #fff; color: var(--primary); box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
+
+    /* Promo Banner */
+    .promo-banner {
+      background: linear-gradient(125deg, #1565C0, #1E88E5); border-radius: 18px;
+      padding: 16px; color: #fff; display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; position: relative; overflow: hidden; cursor: pointer;
+    }
+    .promo-banner h3 { font-size: 20px; font-weight: 800; margin-bottom: 4px; }
+    .promo-banner p { font-size: 12px; opacity: 0.92; }
+    .promo-img-wrap {
+      width: 92px; height: 92px; border-radius: 16px; overflow: hidden; flex-shrink: 0;
+      border: 2px solid rgba(255,255,255,0.45); box-shadow: 0 6px 16px rgba(0,0,0,0.18);
+    }
+    .promo-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    /* Categories & Gerai Chips */
+    .cat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .cat-item {
+      background: #fff; border: 1.5px solid var(--border); border-radius: 14px;
+      padding: 8px 6px; text-align: center; cursor: pointer; transition: 0.15s;
+    }
+    .cat-item.active { border-color: var(--primary); background: var(--primary-light); }
+    .cat-thumb {
+      width: 44px; height: 44px; border-radius: 12px; margin: 0 auto 5px; overflow: hidden;
+      background: #E2E8F0;
+    }
+    .cat-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .cat-item span { font-size: 11px; font-weight: 700; display: block; color: var(--text); }
+
+    .gerai-scroll { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
+    .gerai-scroll::-webkit-scrollbar { display: none; }
+    .gerai-chip {
+      flex-shrink: 0; background: #fff; border: 1.5px solid var(--border); border-radius: 14px;
+      padding: 10px 14px; cursor: pointer; min-width: 155px; transition: 0.15s;
+    }
+    .gerai-chip.active { border-color: var(--primary); background: var(--primary-light); }
+    .gerai-chip .g-name { font-size: 13px; font-weight: 700; margin-bottom: 2px; }
+    .gerai-chip .g-meta { font-size: 11px; color: var(--muted); }
+
+    /* Food Cards with Real Photos */
+    .food-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .food-card {
+      background: #fff; border-radius: 16px; overflow: hidden; border: 1px solid var(--border);
+      display: flex; flex-direction: column; cursor: pointer; transition: 0.15s;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .food-card:active { transform: scale(0.98); }
+    .food-thumb {
+      height: 124px; background: #E2E8F0; position: relative; overflow: hidden;
+    }
+    .food-thumb img {
+      width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.3s ease;
+    }
+    .food-card:hover .food-thumb img { transform: scale(1.05); }
+    .food-badge {
+      position: absolute; top: 8px; left: 8px; background: rgba(255,255,255,0.94);
+      padding: 3px 8px; border-radius: 8px; font-size: 10px; font-weight: 800; color: var(--primary);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.12); z-index: 2;
+    }
+    .food-rating-pill {
+      position: absolute; bottom: 8px; right: 8px; background: rgba(15, 23, 42, 0.75);
+      color: #fff; padding: 2px 7px; border-radius: 6px; font-size: 10px; font-weight: 700; z-index: 2;
+    }
+    .food-body { padding: 10px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+    .food-title { font-size: 13px; font-weight: 700; margin-bottom: 2px; line-height: 1.3; }
+    .food-stall { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+    .food-foot { display: flex; align-items: center; justify-content: space-between; }
+    .food-price { font-size: 13px; font-weight: 800; color: var(--primary); }
+    .btn-add-mini {
+      width: 28px; height: 28px; border-radius: 8px; border: none; background: var(--primary);
+      color: #fff; font-weight: 800; font-size: 16px; cursor: pointer; flex-shrink: 0;
+    }
+
+    /* Food List Row */
+    .food-row {
+      display: flex; gap: 12px; align-items: center; background: #fff; padding: 10px;
+      border-radius: 16px; border: 1px solid var(--border); margin-bottom: 10px; cursor: pointer;
+    }
+    .food-row-img {
+      width: 74px; height: 74px; border-radius: 14px; background: #E2E8F0;
+      overflow: hidden; flex-shrink: 0;
+    }
+    .food-row-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    /* Detail Photo */
+    .detail-hero {
+      width: 100%; height: 230px; border-radius: 18px; overflow: hidden;
+      background: #E2E8F0; margin-bottom: 12px; box-shadow: 0 6px 18px rgba(15,23,42,0.08);
+    }
+    .detail-hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    /* Cart Photo */
+    .cart-thumb {
+      width: 64px; height: 64px; border-radius: 12px; overflow: hidden; background: #E2E8F0; flex-shrink: 0;
+    }
+    .cart-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      position: fixed; bottom: 0; width: 100%; max-width: 430px; background: #fff;
+      border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(4, 1fr);
+      padding: 8px 0 10px; z-index: 50;
+    }
+    .nav-item {
+      border: none; background: none; display: flex; flex-direction: column; align-items: center;
+      gap: 3px; color: var(--muted); font-size: 11px; font-weight: 600; cursor: pointer; position: relative;
+    }
+    .nav-item.active { color: var(--primary); font-weight: 700; }
+    .nav-item .nav-ico { font-size: 20px; }
+
+    /* Floating Cart Bar */
+    .floating-cart {
+      position: fixed; bottom: 72px; width: calc(100% - 32px); max-width: 398px;
+      margin: 0 16px; background: var(--primary); color: #fff; padding: 12px 16px;
+      border-radius: 14px; display: none; align-items: center; justify-content: space-between;
+      box-shadow: 0 8px 20px rgba(30, 136, 229, 0.35); cursor: pointer; z-index: 45;
+    }
+    .floating-cart.show { display: flex; }
+
+    /* Chat */
+    .chat-box { flex: 1; padding: 14px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .msg { max-width: 78%; padding: 10px 14px; border-radius: 16px; font-size: 13px; line-height: 1.45; }
+    .msg-seller { background: #fff; border: 1px solid var(--border); align-self: flex-start; border-bottom-left-radius: 4px; }
+    .msg-buyer { background: var(--primary); color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
+    .msg-time { font-size: 10px; opacity: 0.7; margin-top: 4px; text-align: right; }
+    .chat-input-bar {
+      position: fixed; bottom: 0; width: 100%; max-width: 430px; background: #fff;
+      padding: 10px 14px; border-top: 1px solid var(--border); display: flex; gap: 8px; z-index: 50;
+    }
+
+    /* Stepper */
+    .stepper { display: flex; justify-content: space-between; position: relative; margin: 14px 0 18px; }
+    .stepper::before {
+      content: ''; position: absolute; top: 14px; left: 10%; right: 10%; height: 3px; background: var(--border); z-index: 0;
+    }
+    .step { position: relative; z-index: 1; text-align: center; flex: 1; }
+    .step-circle {
+      width: 30px; height: 30px; border-radius: 50%; background: #fff; border: 2.5px solid var(--border);
+      margin: 0 auto 5px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800;
+    }
+    .step.done .step-circle { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .step span { font-size: 11px; font-weight: 600; color: var(--muted); }
+    .step.done span { color: var(--primary); font-weight: 700; }
+
+    /* Map */
+    #mapContainer { width: 100%; height: 260px; border-radius: 16px; overflow: hidden; border: 1px solid var(--border); z-index: 1; }
+
+    /* Star Rating */
+    .stars { display: flex; gap: 8px; font-size: 28px; cursor: pointer; justify-content: center; margin: 8px 0; }
+    .star { color: #CBD5E1; transition: 0.15s; }
+    .star.active { color: #FBBF24; }
+
+    /* Toast */
+    .toast {
+      position: fixed; top: 18px; left: 50%; transform: translateX(-50%); background: #1E293B;
+      color: #fff; padding: 10px 18px; border-radius: 99px; font-size: 13px; font-weight: 600;
+      z-index: 999; display: none; box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+    }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <div id="toast" class="toast"></div>
+
+  <!-- 1. SPLASH SCREEN -->
+  <div id="screen-splash" class="screen active no-nav">
+    <div class="splash-wrap">
+      <div style="margin-top: 24px;">
+        <div class="logo-badge">
+          <img src="https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=400&q=80"
+               onerror="this.onerror=null;this.src='https://placehold.co/400x400/1E88E5/FFFFFF?text=KantinKu';"
+               alt="KantinKu" />
+        </div>
+        <h1 style="font-size: 32px; font-weight: 800; color: #1565C0;">KantinKu</h1>
+        <p style="color: #475569; font-size: 14px; margin-top: 6px;">Pesan Makanan Favoritmu di 10 Gerai Kantin dengan Mudah!</p>
+      </div>
+      <div style="width: 100%; max-width: 340px;">
+        <button class="btn btn-primary" style="margin-bottom: 12px;" onclick="enterAsGuest()">Mulai Pesan Sekarang</button>
+        <button class="btn btn-outline" style="margin-bottom: 12px;" onclick="nav('screen-login')">Masuk Akun</button>
+        <p style="font-size: 13px; color: var(--muted);">Belum punya akun? <a href="#" style="color: var(--primary); font-weight: 700;" onclick="nav('screen-register'); return false;">Daftar Sekarang</a></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2A. DAFTAR AKUN -->
+  <div id="screen-register" class="screen no-nav">
+    <div class="topbar">
+      <button class="btn-back" onclick="nav('screen-splash')">←</button>
+      <h2>Buat Akun Baru</h2>
+    </div>
+    <div class="section">
+      <div class="card">
+        <div class="input-group"><label>Nama Lengkap</label><input id="regName" class="input-box" placeholder="Contoh: Dafa Pratama" /></div>
+        <div class="input-group"><label>Email</label><input id="regEmail" type="email" class="input-box" placeholder="dafa@email.com" /></div>
+        <div class="input-group"><label>Nomor HP / WhatsApp</label><input id="regPhone" type="tel" class="input-box" placeholder="081234567890" /></div>
+        <div class="input-group"><label>Password</label><input id="regPass" type="password" class="input-box" placeholder="Minimal 6 karakter" /></div>
+        <div class="input-group"><label>Konfirmasi Password</label><input id="regPass2" type="password" class="input-box" placeholder="Ulangi password" /></div>
+        <button class="btn btn-primary" onclick="registerUser()">Daftar & Masuk</button>
+        <p style="text-align:center; font-size:13px; color:var(--muted); margin-top:14px;">Sudah punya akun? <a href="#" style="color:var(--primary); font-weight:700;" onclick="nav('screen-login'); return false;">Masuk</a></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2B. MASUK AKUN -->
+  <div id="screen-login" class="screen no-nav">
+    <div class="topbar">
+      <button class="btn-back" onclick="nav('screen-splash')">←</button>
+      <h2>Masuk ke KantinKu</h2>
+    </div>
+    <div class="section">
+      <div class="card">
+        <div class="input-group"><label>Email / Nomor HP</label><input id="loginId" class="input-box" placeholder="Masukkan email atau nomor HP" /></div>
+        <div class="input-group"><label>Password</label><input id="loginPass" type="password" class="input-box" placeholder="Masukkan password" /></div>
+        <button class="btn btn-primary" onclick="loginUser()">Masuk</button>
+        <button class="btn btn-outline" style="margin-top:10px;" onclick="enterAsGuest()">Lanjut Tanpa Login (Tamu)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. BERANDA -->
+  <div id="screen-home" class="screen">
+    <div class="topbar-blue">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <div style="font-size:12px; opacity:0.85;">Selamat datang di KantinKu 👋</div>
+          <h2 id="homeGreeting" style="font-size:19px; font-weight:800;">Halo, Dafa!</h2>
+          <div style="font-size:12px; opacity:0.9; margin-top:2px;">Mau pesan apa hari ini?</div>
+        </div>
+        <button onclick="nav('screen-cart')" style="background:rgba(255,255,255,0.2); border:none; color:#fff; width:42px; height:42px; border-radius:12px; font-size:20px; cursor:pointer; position:relative;">
+          🛒<span id="topCartCount" style="position:absolute; top:-4px; right:-4px; background:#FF5252; color:#fff; font-size:10px; font-weight:800; padding:2px 6px; border-radius:99px;">0</span>
+        </button>
+      </div>
+      <div class="mode-pill">
+        <button id="modeDineIn" class="active" onclick="setOrderMode('Makan di Tempat')">🍽️ Makan di Tempat</button>
+        <button id="modeDelivery" onclick="setOrderMode('Pesan Antar')">🛵 Pesan Antar</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="promo-banner" onclick="nav('screen-menu')">
+        <div>
+          <span style="background:rgba(255,255,255,0.25); padding:3px 8px; border-radius:6px; font-size:10px; font-weight:700;">PROMO HARI INI</span>
+          <h3 style="margin-top:6px;">Diskon 30%</h3>
+          <p>Spesial Dine-in & Delivery semua gerai!</p>
+        </div>
+        <div class="promo-img-wrap">
+          <img src="https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=400&q=80"
+               onerror="this.onerror=null;this.src='https://placehold.co/400x400/1565C0/FFFFFF?text=Promo+30%25';"
+               alt="Promo Makanan KantinKu" />
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-header">
+        <span class="section-title">Kategori Menu</span>
+        <button class="link-btn" onclick="nav('screen-menu')">Menu Lengkap →</button>
+      </div>
+      <div class="cat-grid">
+        <div class="cat-item active" onclick="filterCategory('Semua', this)">
+          <div class="cat-thumb">
+            <img src="https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=200&q=80"
+                 onerror="this.onerror=null;this.src='https://placehold.co/200x200/E3F2FD/1565C0?text=Semua';" alt="Semua" />
+          </div>
+          <span>Semua</span>
+        </div>
+        <div class="cat-item" onclick="filterCategory('Makanan Utama', this)">
+          <div class="cat-thumb">
+            <img src="https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=200&q=80"
+                 onerror="this.onerror=null;this.src='https://placehold.co/200x200/E3F2FD/1565C0?text=Makanan';" alt="Makanan" />
+          </div>
+          <span>Makanan</span>
+        </div>
+        <div class="cat-item" onclick="filterCategory('Minuman', this)">
+          <div class="cat-thumb">
+            <img src="https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=200&q=80"
+                 onerror="this.onerror=null;this.src='https://placehold.co/200x200/E3F2FD/1565C0?text=Minuman';" alt="Minuman" />
+          </div>
+          <span>Minuman</span>
+        </div>
+        <div class="cat-item" onclick="filterCategory('Cemilan', this)">
+          <div class="cat-thumb">
+            <img src="https://images.unsplash.com/photo-1496116218417-1a781b1c416c?auto=format&fit=crop&w=200&q=80"
+                 onerror="this.onerror=null;this.src='https://placehold.co/200x200/E3F2FD/1565C0?text=Cemilan';" alt="Cemilan" />
+          </div>
+          <span>Cemilan</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-header">
+        <span class="section-title">10 Gerai Kantin Aktif</span>
+        <span style="font-size:12px; color:var(--muted);">Geser →</span>
+      </div>
+      <div id="geraiScroll" class="gerai-scroll"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-header">
+        <span id="homeMenuHeading" class="section-title">Menu Populer</span>
+        <button class="link-btn" onclick="nav('screen-menu')">Lihat Semua</button>
+      </div>
+      <div id="homeFoodGrid" class="food-grid"></div>
+    </div>
+  </div>
+
+  <!-- 4. MENU LENGKAP -->
+  <div id="screen-menu" class="screen">
+    <div class="topbar">
+      <button class="btn-back" onclick="nav('screen-home')">←</button>
+      <h2>Menu Lengkap (10 Gerai)</h2>
+    </div>
+    <div class="section">
+      <input id="searchInput" class="input-box" placeholder="🔍 Cari nasi goreng, mie ayam, es teh, gerai..." oninput="renderFullMenu()" />
+      <div id="menuGeraiFilter" class="gerai-scroll" style="margin-top:10px;"></div>
+      <div id="fullMenuList" style="margin-top:12px;"></div>
+    </div>
+  </div>
+
+  <!-- 5. DETAIL MAKANAN -->
+  <div id="screen-detail" class="screen no-nav">
+    <div class="topbar">
+      <button class="btn-back" onclick="nav('screen-home')">←</button>
+      <h2>Detail Makanan</h2>
+      <button class="btn-back" onclick="openChatWithGerai(currentFood.geraiId)">💬</button>
+    </div>
+    <div id="detailContent" class="section"></div>
+  </div>
+
+  <!-- 6. CHAT PENJUAL -->
+  <div id="screen-chat" class="screen no-nav" style="height:100vh;">
+    <div class="topbar">
+      <button class="btn-back" onclick="nav('screen-home')">←</button>
+      <div style="flex:1;">
+        <h2 id="chatGeraiName" style="font-size:15px;">Warung Nasi Goreng Bang Jago</h2>
+        <div style="font-size:11px; color:var(--success); font-weight:700;">● Online • Balas Cepat</div>
+      </div>
+      <select id="chatGeraiSelect" class="input-box" style="width:auto; padding:6px 8px; font-size:12px;" onchange="switchChatGerai(this.value)"></select>
+    </div>
+    <div id="chatMessages" class="chat-box" style="padding-bottom:76px;"></div>
+    <div class="chat-input-bar">
+      <input id="chatInput" class="input-box" placeholder="Tulis pesan ke penjual..." onkeydown="if(event.key==='Enter') sendChat()" />
+      <button class="btn btn-primary btn-sm" onclick="sendChat()">Kirim</button>
+    </div>
+  </div>
+
+  <!-- 7. KERANJANG SAYA -->
+  <div id="screen-cart" class="screen no-nav">
+    <div class="topbar">
+      <button class="btn-back" onclick="nav('screen-home')">←</button>
+      <h2>Keranjang Saya</h2>
+    </div>
+    <div class="section">
+      <div id="cartList"></div>
+      <div id="cartSummaryCard" class="card" style="margin-top:14px;">
+        <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+          <span style="color:var(--muted); font-size:13px;">Total Item</span>
+          <strong id="cartTotalItems">0 item</strong>
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size:16px; margin-bottom:14px;">
+          <strong>Ringkasan Pesanan</strong>
+          <strong id="cartSubtotal" style="color:var(--primary);">Rp0</strong>
+        </div>
+        <button class="btn btn-primary" onclick="goToOrderOptions()">Lanjut ke Opsi Pemesanan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. OPSI PEMESANAN -->
+  <div id="screen-options" class="screen no-nav">
+    <div class="topbar">
+      <button class="btn-back" onclick="nav('screen-cart')">←</button>
+      <h2>Opsi Pemesanan</h2>
+    </div>
+    <div class="section">
+      <div class="card">
+        <label style="font-size:13px; font-weight:700; display:block; margin-bottom:8px;">Pilih Layanan</label>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:14px;">
+          <button id="optDine" class="btn btn-sm btn-primary" onclick="selectServiceType('Makan di Tempat')">🍽️ Dine-In</button>
+          <button id="optDeliv" class="btn btn-sm btn-outline" onclick="selectServiceType('Pesan Antar')">🛵 Antar</button>
+          <button id="optTake" class="btn btn-sm btn-outline" onclick="selectServiceType('Ambil Sendiri')">🛍️ Takeaway</button>
+        </div>
+        <div id="tableField" class="input-group">
+          <label>Nomor Meja Kantin</label>
+          <input id="inputTable" class="input-box" value="Meja No. 12" placeholder="Contoh: Meja No. 12" />
+        </div>
+        <div id="addressField" class="input-group" style="display:none;">
+          <label>Alamat / Gedung Pengantaran</label>
+          <input id="inputAddress" class="input-box" value="Gedung Rektorat Lt. 2, Ruang Admin" placeholder="Masukkan alamat lengkap" />
+        </div>
+        <div class="input-group">
+          <label>Catatan untuk Penjual (Opsional)</label>
+          <input id="inputNotes" class="input-box" placeholder="Contoh: Tanpa pedas, banyakin kerupuk" />
+        </div>
+        <button class="btn btn-primary" onclick="nav('screen-checkout')">Lanjut ke Checkout</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 9. CHECKOUT -->
+  <div id="screen-checkout" class="screen no-nav">
+    <div class="topbar">
+      <button class="btn-back" onclick="nav('screen-options')">←</button>
+      <h2>Checkout</h2>
+    </div>
+    <div class="section" id="checkoutContent"></div>
+  </div>
+
+  <!-- 10. METODE PEMBAYARAN -->
+  <div id="screen-payment" class="screen no-nav">
+    <div class="topbar">
+      <button class="btn-back" onclick="nav('screen-checkout')">←</button>
+      <h2>Metode Pembayaran</h2>
+    </div>
+    <div class="section">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; padding-bottom:10px; border-bottom:1px solid var(--border);">
+          <span style="font-size:13px; color:var(--muted);">Total Tagihan</span>
+          <strong id="payTotalText" style="font-size:18px; color:var(--primary);">Rp0</strong>
+        </div>
+
+        <!-- QRIS -->
+        <label style="display:flex; align-items:center; gap:12px; padding:12px; border:1.5px solid var(--primary); border-radius:12px; margin-bottom:10px; cursor:pointer;">
+          <input type="radio" name="payMethod" value="QRIS" checked onchange="renderPaymentDetails()" />
+          <div><strong>📱 QRIS</strong><div style="font-size:12px; color:var(--muted);">Scan instan via GoPay, OVO, DANA, ShopeePay, M-Banking</div></div>
+        </label>
+        <div id="panelQris" style="text-align:center; background:#F8FAFC; padding:14px; border-radius:12px; margin-bottom:12px; border:1px dashed var(--primary);">
+          <div style="font-size:13px; font-weight:800; color:#0F172A;">KANTINKU OFFICIAL • Lhokseumawe</div>
+          <div style="font-size:11px; color:var(--muted); margin-bottom:10px;">NMID: ID1026394857201 • Nominal: <strong id="qrisAmount">Rp0</strong></div>
+          <div id="qrisSvgWrap" style="width:152px; height:152px; margin:0 auto 10px; background:#fff; padding:8px; border-radius:12px; border:1.5px solid #0F172A;"></div>
+          <button type="button" class="btn btn-outline btn-sm" onclick="copyText('00020101021226670016ID.CO.KANTINKU.WWW01189360091500000000030215ID10263948572015204581253033605802ID5917KANTINKU OFFICIAL6304', 'Kode QRIS berhasil disalin!')">Salin Kode QRIS</button>
+          <div style="font-size:11px; color:var(--muted); margin-top:8px;">Pastikan nominal sesuai sebelum klik Bayar Sekarang</div>
+        </div>
+
+        <!-- TRANSFER BANK -->
+        <label style="display:flex; align-items:center; gap:12px; padding:12px; border:1.5px solid var(--border); border-radius:12px; margin-bottom:10px; cursor:pointer;">
+          <input type="radio" name="payMethod" value="Transfer Bank" onchange="renderPaymentDetails()" />
+          <div><strong>🏦 Transfer Bank</strong><div style="font-size:12px; color:var(--muted);">BCA, BRI, Mandiri, BSI</div></div>
+        </label>
+        <div id="panelBank" style="display:none; background:#F8FAFC; padding:14px; border-radius:12px; margin-bottom:12px; border:1px solid var(--border);">
+          <div class="input-group" style="margin-bottom:10px;">
+            <label>Pilih Bank Tujuan</label>
+            <select id="bankSelect" class="input-box" onchange="renderPaymentDetails()">
+              <option value="BCA">Bank BCA (Virtual Account / Transfer)</option>
+              <option value="BRI">Bank BRI (BRIVA / Transfer)</option>
+              <option value="Mandiri">Bank Mandiri</option>
+              <option value="BSI">Bank Syariah Indonesia (BSI)</option>
+            </select>
+          </div>
+          <div style="background:#fff; border:1px solid var(--border); border-radius:10px; padding:12px;">
+            <div style="font-size:11px; color:var(--muted);">Nomor Rekening / VA Tujuan</div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:4px;">
+              <strong id="bankAccountNo" style="font-size:16px; letter-spacing:0.5px; color:#0F172A;">-</strong>
+              <button type="button" class="btn btn-outline btn-sm" onclick="copyText(document.getElementById('bankAccountNo').textContent, 'Nomor rekening disalin!')">Salin</button>
+            </div>
+            <div id="bankHolder" style="font-size:12px; color:var(--muted); margin-top:6px;">a.n. -</div>
+          </div>
+        </div>
+
+        <!-- E-WALLET -->
+        <label style="display:flex; align-items:center; gap:12px; padding:12px; border:1.5px solid var(--border); border-radius:12px; margin-bottom:10px; cursor:pointer;">
+          <input type="radio" name="payMethod" value="E-Wallet" onchange="renderPaymentDetails()" />
+          <div><strong>💳 E-Wallet</strong><div style="font-size:12px; color:var(--muted);">GoPay, OVO, DANA</div></div>
+        </label>
+        <div id="panelEwallet" style="display:none; background:#F8FAFC; padding:14px; border-radius:12px; margin-bottom:12px; border:1px solid var(--border);">
+          <div class="input-group" style="margin-bottom:10px;">
+            <label>Pilih E-Wallet Tujuan</label>
+            <select id="ewalletSelect" class="input-box" onchange="renderPaymentDetails()">
+              <option value="GoPay">GoPay</option>
+              <option value="OVO">OVO</option>
+              <option value="DANA">DANA</option>
+            </select>
+          </div>
+          <div style="background:#fff; border:1px solid var(--border); border-radius:10px; padding:12px;">
+            <div style="font-size:11px; color:var(--muted);">Nomor Tujuan E-Wallet</div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:4px;">
+              <strong id="ewalletPhoneNo" style="font-size:16px; letter-spacing:0.5px; color:#0F172A;">-</strong>
+              <button type="button" class="btn btn-outline btn-sm" onclick="copyText(document.getElementById('ewalletPhoneNo').textContent, 'Nomor e-wallet disalin!')">Salin</button>
+            </div>
+            <div id="ewalletHolder" style="font-size:12px; color:var(--muted); margin-top:6px;">a.n. -</div>
+          </div>
+        </div>
+
+        <!-- TUNAI -->
+        <label style="display:flex; align-items:center; gap:12px; padding:12px; border:1.5px solid var(--border); border-radius:12px; cursor:pointer;">
+          <input type="radio" name="payMethod" value="Tunai / Bayar di Kasir" onchange="renderPaymentDetails()" />
+          <div><strong>💵 Tunai / Bayar di Kasir</strong><div style="font-size:12px; color:var(--muted);">Bayar langsung di kasir atau ke kurir saat tiba</div></div>
+        </label>
+      </div>
+      <button class="btn btn-primary" onclick="processPayment()">Bayar Sekarang</button>
+    </div>
+  </div>
+
+  <!-- 11. PEMBAYARAN BERHASIL -->
+  <div id="screen-success" class="screen no-nav">
+    <div class="section" style="text-align:center; padding-top:36px;">
+      <div style="width:84px; height:84px; border-radius:50%; background:var(--success-bg); color:var(--success); font-size:44px; display:flex; align-items:center; justify-content:center; margin:0 auto 16px;">✓</div>
+      <h2 style="font-size:22px; font-weight:800;">Pembayaran Berhasil!</h2>
+      <p style="color:var(--muted); font-size:13px; margin-top:4px;">Pesananmu langsung diteruskan ke dapur gerai.</p>
+      <div id="successReceipt" class="card" style="text-align:left; margin-top:20px;"></div>
+      <button class="btn btn-primary" style="margin-top:12px;" onclick="nav('screen-status')">Pantau Pesanan</button>
+      <button class="btn btn-outline" style="margin-top:10px;" onclick="nav('screen-home')">Kembali ke Beranda</button>
+    </div>
+  </div>
+
+  <!-- 12. STATUS PESANAN -->
+  <div id="screen-status" class="screen no-nav">
+    <div class="topbar">
+      <button class="btn-back" onclick="nav('screen-home')">←</button>
+      <h2>Status Pesanan</h2>
+    </div>
+    <div class="section" id="statusContent"></div>
+  </div>
+
+  <!-- 13. LACAK PESANAN (PETA REAL & GPS) -->
+  <div id="screen-track" class="screen no-nav">
+    <div class="topbar">
+      <button class="btn-back" onclick="nav('screen-status')">←</button>
+      <h2>Lacak Pesanan</h2>
+    </div>
+    <div class="section">
+      <div id="mapContainer"></div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px;">
+        <button class="btn btn-outline btn-sm" onclick="locateMyGPS()">📍 Lokasi GPS Saya</button>
+        <button class="btn btn-primary btn-sm" onclick="openExternalGoogleMaps()">🗺️ Buka Google Maps</button>
+      </div>
+      <div class="card" style="margin-top:12px;">
+        <div style="display:flex; align-items:center; gap:12px;">
+          <div style="width:46px; height:46px; border-radius:50%; background:var(--primary-light); display:flex; align-items:center; justify-content:center; font-size:24px;">🛵</div>
+          <div style="flex:1;">
+            <strong style="font-size:14px;">Budi Santoso (Kurir KantinKu)</strong>
+            <div style="font-size:12px; color:var(--muted);">Motor Honda Beat • BK 4821 KTN</div>
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="openChatWithGerai(activeOrder ? activeOrder.geraiId : 1)">Chat</button>
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="completeActiveOrder()">Konfirmasi Pesanan Diterima</button>
+    </div>
+  </div>
+
+  <!-- 14. PESANAN SELESAI -->
+  <div id="screen-done" class="screen no-nav">
+    <div class="section" style="text-align:center; padding-top:36px;">
+      <div style="width:84px; height:84px; border-radius:50%; background:var(--primary-light); color:var(--primary); font-size:44px; display:flex; align-items:center; justify-content:center; margin:0 auto 16px;">🎉</div>
+      <h2 style="font-size:22px; font-weight:800;">Pesanan Selesai!</h2>
+      <p style="color:var(--muted); font-size:13px; margin-top:4px;">Terima kasih telah memesan di KantinKu.</p>
+      <div id="doneSummary" class="card" style="text-align:left; margin-top:18px;"></div>
+      <button class="btn btn-primary" style="margin-top:12px;" onclick="nav('screen-review')">Beri Ulasan / Rating</button>
+      <button class="btn btn-outline" style="margin-top:10px;" onclick="nav('screen-home')">Kembali ke Beranda</button>
+    </div>
+  </div>
+
+  <!-- 15. BERI ULASAN -->
+  <div id="screen-review" class="screen no-nav">
+    <div class="topbar">
+      <button class="btn-back" onclick="nav('screen-done')">←</button>
+      <h2>Beri Ulasan</h2>
+    </div>
+    <div class="section">
+      <div class="card" style="text-align:center;">
+        <div style="font-size:14px; font-weight:700;">Rating Makanan & Pelayanan</div>
+        <div id="starRow" class="stars">
+          <span class="star active" onclick="setStars(1)">★</span>
+          <span class="star active" onclick="setStars(2)">★</span>
+          <span class="star active" onclick="setStars(3)">★</span>
+          <span class="star active" onclick="setStars(4)">★</span>
+          <span class="star active" onclick="setStars(5)">★</span>
+        </div>
+        <div class="input-group" style="text-align:left; margin-top:12px;">
+          <label>Tulis Ulasan Anda</label>
+          <textarea id="reviewText" class="input-box" rows="3" placeholder="Makanannya enak, porsi pas, pengiriman cepat..."></textarea>
+        </div>
+        <button class="btn btn-primary" onclick="submitReview()">Kirim Ulasan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 16. RIWAYAT PESANAN -->
+  <div id="screen-orders" class="screen">
+    <div class="topbar">
+      <h2>Riwayat Pesanan</h2>
+    </div>
+    <div class="section">
+      <div id="ordersHistoryList"></div>
+    </div>
+  </div>
+
+  <!-- 17. PROFIL & MODE PENJUAL -->
+  <div id="screen-profile" class="screen">
+    <div class="topbar">
+      <h2>Profil & Pengelola Gerai</h2>
+    </div>
+    <div class="section">
+      <div class="card" style="display:flex; align-items:center; gap:14px;">
+        <div style="width:54px; height:54px; border-radius:50%; background:var(--primary); color:#fff; display:flex; align-items:center; justify-content:center; font-size:24px; font-weight:800;">D</div>
+        <div>
+          <strong id="profileName" style="font-size:16px;">Dafa Pratama</strong>
+          <div id="profileEmail" style="font-size:12px; color:var(--muted);">dafa@kantinku.id</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <div>
+            <strong style="font-size:14px;">🏪 Mode Penjual (Balas Chat & Proses Order)</strong>
+            <div style="font-size:12px; color:var(--muted);">Simulasi sisi penjual untuk 10 gerai</div>
+          </div>
+          <input type="checkbox" id="sellerModeToggle" style="width:20px; height:20px;" onchange="toggleSellerMode()" />
+        </div>
+        <div id="sellerPanel" style="display:none; border-top:1px solid var(--border); padding-top:12px; margin-top:8px;">
+          <label style="font-size:12px; font-weight:700;">Pilih Gerai yang Dikelola:</label>
+          <select id="sellerGeraiSelect" class="input-box" style="margin:6px 0 10px;"></select>
+          <div style="display:flex; gap:8px;">
+            <input id="sellerReplyInput" class="input-box" placeholder="Balas chat sebagai penjual..." />
+            <button class="btn btn-primary btn-sm" onclick="sendAsSeller()">Balas</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <strong style="font-size:14px; display:block; margin-bottom:6px;">🌐 Bagikan Web Ini ke Semua Orang</strong>
+        <p style="font-size:12px; color:var(--muted); line-height:1.5; margin-bottom:10px;">
+          File web ini 100% mandiri. Upload file <b>index.html</b> ini ke <b>Netlify Drop</b> atau <b>Vercel</b> agar semua orang bisa mengaksesnya lewat Chrome selamanya.
+        </p>
+        <button class="btn btn-outline btn-sm" onclick="resetDemoData()">Reset Data Demo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FLOATING CART -->
+  <div id="floatingCart" class="floating-cart" onclick="nav('screen-cart')">
+    <div>
+      <strong id="floatCartCount">0 Item</strong>
+      <div style="font-size:11px; opacity:0.9;">Klik untuk lihat keranjang</div>
+    </div>
+    <strong id="floatCartTotal">Rp0 →</strong>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <nav id="bottomNav" class="bottom-nav" style="display:none;">
+    <button class="nav-item active" id="nav-home" onclick="nav('screen-home')"><span class="nav-ico">🏠</span>Beranda</button>
+    <button class="nav-item" id="nav-orders" onclick="nav('screen-orders')"><span class="nav-ico">🧾</span>Pesanan</button>
+    <button class="nav-item" id="nav-chat" onclick="nav('screen-chat')"><span class="nav-ico">💬</span>Chat</button>
+    <button class="nav-item" id="nav-profile" onclick="nav('screen-profile')"><span class="nav-ico">👤</span>Profil</button>
+  </nav>
+</div>
+
+<script>
+  const GERAIS = [
+    { id: 1, name: "1. Warung Nasi Goreng Bang Jago", cat: "Makanan Utama", rating: "4.9", time: "10-15 mnt" },
+    { id: 2, name: "2. Mie Ayam & Bakso Pak Kumis", cat: "Makanan Utama", rating: "4.8", time: "10-15 mnt" },
+    { id: 3, name: "3. Ayam Geprek Juara", cat: "Makanan Utama", rating: "4.9", time: "12-18 mnt" },
+    { id: 4, name: "4. Soto & Rawon Bu Siti", cat: "Makanan Utama", rating: "4.7", time: "10-15 mnt" },
+    { id: 5, name: "5. Es Teh & Aneka Jus Segar", cat: "Minuman", rating: "4.9", time: "5-8 mnt" },
+    { id: 6, name: "6. Cemilan & Gorengan Kang Ujang", cat: "Cemilan", rating: "4.8", time: "5-10 mnt" },
+    { id: 7, name: "7. Nasi Padang Uni Rina", cat: "Makanan Utama", rating: "4.9", time: "8-12 mnt" },
+    { id: 8, name: "8. Dimsum & Seblak Nyai", cat: "Cemilan", rating: "4.8", time: "12-15 mnt" },
+    { id: 9, name: "9. Kopi & Roti Bakar Senja", cat: "Minuman", rating: "4.8", time: "7-12 mnt" },
+    { id: 10, name: "10. Sate & Gule Madura Cak Mat", cat: "Makanan Utama", rating: "4.9", time: "15-20 mnt" }
+  ];
+
+  const FOODS = [
+    { id: 101, geraiId: 1, name: "Nasi Goreng Spesial", price: 18000, cat: "Makanan Utama", img: "https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=600&q=80", rating: "4.8 (1.2rb)", desc: "Nasi goreng lezat dengan telur mata sapi, suwiran ayam, sayur segar, dan kerupuk." },
+    { id: 102, geraiId: 1, name: "Nasi Goreng Seafood", price: 22000, cat: "Makanan Utama", img: "https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=600&q=80", rating: "4.9 (840)", desc: "Nasi goreng bumbu spesial dengan udang, cumi segar, dan acar timun." },
+    { id: 201, geraiId: 2, name: "Mie Ayam Bakso Jumbo", price: 16000, cat: "Makanan Utama", img: "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=600&q=80", rating: "4.8 (950)", desc: "Mie kenyal racikan sendiri dengan topping ayam kecap manis dan bakso urat." },
+    { id: 202, geraiId: 2, name: "Bakso Urat Komplit", price: 17000, cat: "Makanan Utama", img: "https://images.unsplash.com/photo-1529692236671-f1f6cf9683ba?auto=format&fit=crop&w=600&q=80", rating: "4.7 (610)", desc: "Bakso daging sapi asli dengan tahu isi, mie kuning, dan kuah kaldu gurih." },
+    { id: 301, geraiId: 3, name: "Ayam Geprek Sambal Bawang", price: 16000, cat: "Makanan Utama", img: "https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?auto=format&fit=crop&w=600&q=80", rating: "4.9 (1.5rb)", desc: "Ayam krispi digeprek dengan sambal bawang pedas nampol + nasi hangat." },
+    { id: 302, geraiId: 3, name: "Ayam Geprek Mozzarella", price: 21000, cat: "Makanan Utama", img: "https://images.unsplash.com/photo-1562967914-608f82629710?auto=format&fit=crop&w=600&q=80", rating: "4.8 (720)", desc: "Ayam geprek pedas dengan lelehan keju mozzarella melimpah." },
+    { id: 401, geraiId: 4, name: "Soto Ayam Lamongan", price: 15000, cat: "Makanan Utama", img: "https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&w=600&q=80", rating: "4.8 (530)", desc: "Soto ayam kuah kuning segar dengan taburan koya gurih dan telur rebus." },
+    { id: 402, geraiId: 4, name: "Nasi Rawon Daging", price: 22000, cat: "Makanan Utama", img: "https://images.unsplash.com/photo-1534939561126-855b8675edd7?auto=format&fit=crop&w=600&q=80", rating: "4.9 (490)", desc: "Rawon daging empuk kuah kluwek khas Jawa Timur dengan tauge pendek." },
+    { id: 501, geraiId: 5, name: "Es Teh Manis Jumbo", price: 5000, cat: "Minuman", img: "https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=600&q=80", rating: "4.9 (2.1rb)", desc: "Teh melati wangi seduh segar dengan es batu kristal." },
+    { id: 502, geraiId: 5, name: "Es Jeruk Peras Murni", price: 7000, cat: "Minuman", img: "https://images.unsplash.com/photo-1621506289937-a8e4df240d0b?auto=format&fit=crop&w=600&q=80", rating: "4.8 (980)", desc: "Perasan jeruk manis segar tanpa pemanis buatan." },
+    { id: 503, geraiId: 5, name: "Jus Alpukat Coklat", price: 12000, cat: "Minuman", img: "https://images.unsplash.com/photo-1638176066666-ffb2f013c7dd?auto=format&fit=crop&w=600&q=80", rating: "4.9 (770)", desc: "Jus alpukat kental dengan susu coklat premium." },
+    { id: 601, geraiId: 6, name: "Tahu Crispy & Bakwan", price: 8000, cat: "Cemilan", img: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=600&q=80", rating: "4.8 (650)", desc: "Paket 6 pcs gorengan hangat renyah lengkap dengan cabai rawit." },
+    { id: 602, geraiId: 6, name: "Pisang Goreng Keju Coklat", price: 12000, cat: "Cemilan", img: "https://images.unsplash.com/photo-1528735602780-2552fd46c7af?auto=format&fit=crop&w=600&q=80", rating: "4.9 (540)", desc: "Pisang kepok manis digoreng renyah bertabur keju parut dan meses." },
+    { id: 701, geraiId: 7, name: "Nasi Rendang Padang", price: 20000, cat: "Makanan Utama", img: "https://images.unsplash.com/photo-1574484284002-952d92456975?auto=format&fit=crop&w=600&q=80", rating: "4.9 (1.1rb)", desc: "Nasi hangat dengan rendang daging empuk, daun singkong, dan sambal ijo." },
+    { id: 801, geraiId: 8, name: "Dimsum Ayam Udang (4 pcs)", price: 14000, cat: "Cemilan", img: "https://images.unsplash.com/photo-1496116218417-1a781b1c416c?auto=format&fit=crop&w=600&q=80", rating: "4.8 (890)", desc: "Dimsum kukus lembut isi ayam udang dengan saus mentai/chili oil." },
+    { id: 802, geraiId: 8, name: "Seblak Ceker Komplit", price: 15000, cat: "Cemilan", img: "https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?auto=format&fit=crop&w=600&q=80", rating: "4.8 (760)", desc: "Seblak kuah kencur pedas isi kerupuk, makaroni, bakso, dan ceker empuk." },
+    { id: 901, geraiId: 9, name: "Es Kopi Susu Gula Aren", price: 13000, cat: "Minuman", img: "https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=600&q=80", rating: "4.9 (1.3rb)", desc: "Espresso robusta blend dengan susu segar dan gula aren organik." },
+    { id: 902, geraiId: 9, name: "Roti Bakar Coklat Kacang", price: 12000, cat: "Cemilan", img: "https://images.unsplash.com/photo-1484723091739-30a097e8f929?auto=format&fit=crop&w=600&q=80", rating: "4.7 (430)", desc: "Roti tebal panggang mentega isi coklat lumer dan kacang sangrai." },
+    { id: 1001, geraiId: 10, name: "Sate Ayam Madura (10 Tusuk)", price: 20000, cat: "Makanan Utama", img: "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=600&q=80", rating: "4.9 (910)", desc: "Sate ayam bakar bumbu kacang kental + lontong dan bawang goreng." },
+    { id: 1002, geraiId: 10, name: "Gule Kambing Spesial", price: 24000, cat: "Makanan Utama", img: "https://images.unsplash.com/photo-1545247181-516773cae754?auto=format&fit=crop&w=600&q=80", rating: "4.8 (410)", desc: "Gule kambing rempah gurih tanpa bau prengus." }
+  ];
+
+  const PAYMENT_DESTINATIONS = {
+    banks: {
+      BCA: { account: '882019482710', holder: 'PT KantinKu Nusantara' },
+      BRI: { account: '034101009482501', holder: 'PT KantinKu Nusantara' },
+      Mandiri: { account: '1580012948572', holder: 'PT KantinKu Nusantara' },
+      BSI: { account: '7224891056', holder: 'KantinKu Official' }
+    },
+    ewallets: {
+      GoPay: { phone: '081269482019', holder: 'KantinKu Official' },
+      OVO: { phone: '081269482019', holder: 'KantinKu Official' },
+      DANA: { phone: '085270194820', holder: 'KantinKu Official' }
+    }
+  };
+
+  function fallbackImg(label) {
+    return `https://placehold.co/600x400/E3F2FD/1565C0?text=${encodeURIComponent(label)}`;
+  }
+
+  let state = JSON.parse(localStorage.getItem('kantinku_state_v2')) || {
+    user: { name: 'Dafa Pratama', email: 'dafa@kantinku.id', phone: '08123456789' },
+    orderMode: 'Makan di Tempat',
+    selectedCat: 'Semua',
+    selectedGerai: 0,
+    cart: [{ foodId: 101, qty: 1 }, { foodId: 501, qty: 1 }],
+    serviceType: 'Makan di Tempat',
+    tableNo: 'Meja No. 12',
+    address: 'Gedung Rektorat Lt. 2, Ruang Admin',
+    notes: '',
+    orders: [
+      {
+        id: '#KK2601201',
+        items: [{ name: 'Nasi Goreng Spesial', qty: 1, price: 18000 }, { name: 'Es Teh Manis Jumbo', qty: 1, price: 5000 }],
+        total: 23000,
+        mode: 'Makan di Tempat (Meja No. 12)',
+        payMethod: 'QRIS',
+        payDestination: 'QRIS KANTINKU OFFICIAL (ID1026394857201)',
+        status: 'Selesai',
+        geraiId: 1,
+        date: 'Hari ini, 11:30'
+      }
+    ],
+    chats: {
+      1: [{ from: 'seller', text: 'Halo kak! Ada yang bisa kami bantu di Warung Nasi Goreng Bang Jago?', time: '10:40' }]
+    }
+  };
+
+  let currentFood = FOODS[0];
+  let detailQty = 1;
+  let activeChatGerai = 1;
+  let activeOrder = state.orders[0] || null;
+  let selectedStars = 5;
+  let leafletMap = null;
+  let courierMarker = null;
+  let courierTimer = null;
+
+  function saveState() {
+    localStorage.setItem('kantinku_state_v2', JSON.stringify(state));
+    updateCartBadges();
+  }
+
+  function formatRp(num) {
+    return 'Rp' + num.toLocaleString('id-ID');
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2400);
+  }
+
+  function copyText(text, toastMsg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => showToast(toastMsg)).catch(() => showToast(text));
+    } else {
+      showToast(text);
+    }
+  }
+
+  function nav(screenId) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(screenId).classList.add('active');
+
+    const navScreens = ['screen-home', 'screen-orders', 'screen-chat', 'screen-profile'];
+    const bottomNav = document.getElementById('bottomNav');
+    if (navScreens.includes(screenId) && screenId !== 'screen-chat') {
+      bottomNav.style.display = 'grid';
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      const activeNav = document.getElementById('nav-' + screenId.replace('screen-', ''));
+      if (activeNav) activeNav.classList.add('active');
+    } else {
+      bottomNav.style.display = 'none';
+    }
+
+    const fc = document.getElementById('floatingCart');
+    if (screenId === 'screen-home' || screenId === 'screen-menu') updateCartBadges();
+    else fc.classList.remove('show');
+
+    if (screenId === 'screen-home') renderHome();
+    if (screenId === 'screen-menu') renderFullMenu();
+    if (screenId === 'screen-cart') renderCart();
+    if (screenId === 'screen-checkout') renderCheckout();
+    if (screenId === 'screen-payment') renderPaymentDetails();
+    if (screenId === 'screen-status') renderStatus();
+    if (screenId === 'screen-track') initMap();
+    if (screenId === 'screen-orders') renderOrdersHistory();
+    if (screenId === 'screen-chat') renderChat();
+    if (screenId === 'screen-profile') renderProfile();
+    window.scrollTo(0, 0);
+  }
+
+  function enterAsGuest() {
+    state.user = { name: 'Dafa (Tamu)', email: 'tamu@kantinku.id', phone: '-' };
+    saveState();
+    nav('screen-home');
+  }
+
+  function registerUser() {
+    const name = document.getElementById('regName').value.trim();
+    const email = document.getElementById('regEmail').value.trim();
+    const phone = document.getElementById('regPhone').value.trim();
+    if (!name || !email) return showToast('Lengkapi nama dan email terlebih dahulu');
+    state.user = { name, email, phone };
+    saveState();
+    showToast('Akun berhasil dibuat!');
+    nav('screen-home');
+  }
+
+  function loginUser() {
+    const id = document.getElementById('loginId').value.trim();
+    if (!id) return showToast('Masukkan email atau nomor HP');
+    state.user = { name: id.split('@')[0], email: id, phone: '08123456789' };
+    saveState();
+    showToast('Berhasil masuk!');
+    nav('screen-home');
+  }
+
+  function setOrderMode(mode) {
+    state.orderMode = mode;
+    state.serviceType = mode;
+    document.getElementById('modeDineIn').classList.toggle('active', mode === 'Makan di Tempat');
+    document.getElementById('modeDelivery').classList.toggle('active', mode === 'Pesan Antar');
+    saveState();
+    showToast('Mode: ' + mode);
+  }
+
+  function filterCategory(cat, el) {
+    state.selectedCat = cat;
+    document.querySelectorAll('.cat-item').forEach(c => c.classList.remove('active'));
+    if (el) el.classList.add('active');
+    renderHome();
+  }
+
+  function selectGeraiFilter(geraiId) {
+    state.selectedGerai = state.selectedGerai === geraiId ? 0 : geraiId;
+    renderHome();
+  }
+
+  function renderHome() {
+    document.getElementById('homeGreeting').textContent = 'Halo, ' + (state.user.name || 'Dafa') + '!';
+    document.getElementById('geraiScroll').innerHTML = GERAIS.map(g => `
+      <div class="gerai-chip ${state.selectedGerai === g.id ? 'active' : ''}" onclick="selectGeraiFilter(${g.id})">
+        <div class="g-name">${g.name}</div>
+        <div class="g-meta">⭐ ${g.rating} • ${g.time}</div>
+      </div>
+    `).join('');
+
+    let filtered = FOODS;
+    if (state.selectedCat !== 'Semua') filtered = filtered.filter(f => f.cat === state.selectedCat);
+    if (state.selectedGerai !== 0) filtered = filtered.filter(f => f.geraiId === state.selectedGerai);
+
+    const gObj = GERAIS.find(g => g.id === state.selectedGerai);
+    document.getElementById('homeMenuHeading').textContent = gObj ? gObj.name : (state.selectedCat === 'Semua' ? 'Menu Populer (10 Gerai)' : state.selectedCat);
+
+    document.getElementById('homeFoodGrid').innerHTML = filtered.map(f => {
+      const gerai = GERAIS.find(g => g.id === f.geraiId);
+      const shortRating = f.rating.split(' ')[0];
+      return `
+        <div class="food-card" onclick="openDetail(${f.id})">
+          <div class="food-thumb">
+            <span class="food-badge">Gerai ${f.geraiId}</span>
+            <span class="food-rating-pill">★ ${shortRating}</span>
+            <img src="${f.img}" loading="lazy" onerror="this.onerror=null;this.src='${fallbackImg(f.name)}';" alt="${f.name}" />
+          </div>
+          <div class="food-body">
+            <div>
+              <div class="food-title">${f.name}</div>
+              <div class="food-stall">${gerai ? gerai.name.replace(/^\d+\.\s/, '') : ''}</div>
+            </div>
+            <div class="food-foot">
+              <span class="food-price">${formatRp(f.price)}</span>
+              <button class="btn-add-mini" onclick="event.stopPropagation(); addToCart(${f.id}, 1)">+</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+    updateCartBadges();
+  }
+
+  function renderFullMenu() {
+    const q = (document.getElementById('searchInput').value || '').toLowerCase();
+    document.getElementById('menuGeraiFilter').innerHTML = `<div class="gerai-chip ${state.selectedGerai === 0 ? 'active' : ''}" onclick="state.selectedGerai=0; renderFullMenu()"><div class="g-name">Semua 10 Gerai</div><div class="g-meta">${FOODS.length} Menu</div></div>` +
+      GERAIS.map(g => `<div class="gerai-chip ${state.selectedGerai === g.id ? 'active' : ''}" onclick="state.selectedGerai=${g.id}; renderFullMenu()"><div class="g-name">${g.name}</div><div class="g-meta">⭐ ${g.rating}</div></div>`).join('');
+
+    const list = FOODS.filter(f => {
+      const g = GERAIS.find(x => x.id === f.geraiId);
+      const matchG = state.selectedGerai === 0 || f.geraiId === state.selectedGerai;
+      const matchQ = f.name.toLowerCase().includes(q) || (g && g.name.toLowerCase().includes(q));
+      return matchG && matchQ;
+    });
+
+    document.getElementById('fullMenuList').innerHTML = list.map(f => {
+      const g = GERAIS.find(x => x.id === f.geraiId);
+      return `
+        <div class="food-row" onclick="openDetail(${f.id})">
+          <div class="food-row-img">
+            <img src="${f.img}" loading="lazy" onerror="this.onerror=null;this.src='${fallbackImg(f.name)}';" alt="${f.name}" />
+          </div>
+          <div style="flex:1;">
+            <div style="font-size:14px; font-weight:700;">${f.name}</div>
+            <div style="font-size:11px; color:var(--muted); margin:2px 0;">${g.name} • ⭐ ${f.rating}</div>
+            <div style="font-size:14px; font-weight:800; color:var(--primary);">${formatRp(f.price)}</div>
+          </div>
+          <button class="btn-add-mini" onclick="event.stopPropagation(); addToCart(${f.id}, 1)">+</button>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function openDetail(foodId) {
+    currentFood = FOODS.find(f => f.id === foodId) || FOODS[0];
+    detailQty = 1;
+    const g = GERAIS.find(x => x.id === currentFood.geraiId);
+    document.getElementById('detailContent').innerHTML = `
+      <div class="detail-hero">
+        <img src="${currentFood.img}" onerror="this.onerror=null;this.src='${fallbackImg(currentFood.name)}';" alt="${currentFood.name}" />
+      </div>
+      <div class="card">
+        <span style="background:var(--primary-light); color:var(--primary); padding:4px 10px; border-radius:8px; font-size:11px; font-weight:700;">${g.name}</span>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; gap:8px;">
+          <h2 style="font-size:19px; font-weight:800;">${currentFood.name}</h2>
+          <strong style="font-size:18px; color:var(--primary); white-space:nowrap;">${formatRp(currentFood.price)}</strong>
+        </div>
+        <div style="font-size:12px; color:#F59E0B; font-weight:700; margin:4px 0 10px;">★ ${currentFood.rating} ulasan</div>
+        <p style="font-size:13px; color:var(--muted); line-height:1.5;">${currentFood.desc}</p>
+        <div style="display:flex; align-items:center; justify-content:center; gap:18px; margin:18px 0;">
+          <button class="btn-back" onclick="changeDetailQty(-1)">−</button>
+          <strong id="detailQtyText" style="font-size:18px;">1</strong>
+          <button class="btn-back" onclick="changeDetailQty(1)">+</button>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 3fr; gap:10px;">
+          <button class="btn btn-outline" onclick="openChatWithGerai(${currentFood.geraiId})">💬 Chat</button>
+          <button class="btn btn-primary" onclick="addToCart(${currentFood.id}, detailQty); nav('screen-cart')">+ Keranjang</button>
+        </div>
+      </div>
+    `;
+    nav('screen-detail');
+  }
+
+  function changeDetailQty(delta) {
+    detailQty = Math.max(1, detailQty + delta);
+    document.getElementById('detailQtyText').textContent = detailQty;
+  }
+
+  function addToCart(foodId, qty) {
+    const existing = state.cart.find(c => c.foodId === foodId);
+    if (existing) existing.qty += qty;
+    else state.cart.push({ foodId, qty });
+    saveState();
+    showToast('Ditambahkan ke keranjang!');
+  }
+
+  function updateCartBadges() {
+    const totalQty = state.cart.reduce((a, b) => a + b.qty, 0);
+    const totalRp = state.cart.reduce((sum, item) => {
+      const f = FOODS.find(x => x.id === item.foodId);
+      return sum + (f ? f.price * item.qty : 0);
+    }, 0);
+    document.getElementById('topCartCount').textContent = totalQty;
+    const fc = document.getElementById('floatingCart');
+    const activeScreen = document.querySelector('.screen.active');
+    if (totalQty > 0 && activeScreen && (activeScreen.id === 'screen-home' || activeScreen.id === 'screen-menu')) {
+      fc.classList.add('show');
+      document.getElementById('floatCartCount').textContent = totalQty + ' Item di Keranjang';
+      document.getElementById('floatCartTotal').textContent = formatRp(totalRp) + ' →';
+    } else {
+      fc.classList.remove('show');
+    }
+  }
+
+  function renderCart() {
+    const wrap = document.getElementById('cartList');
+    if (state.cart.length === 0) {
+      wrap.innerHTML = `<div class="card" style="text-align:center; padding:32px;"><div style="font-size:44px; margin-bottom:8px;">🛒</div><strong>Keranjang masih kosong</strong><p style="font-size:13px; color:var(--muted); margin:6px 0 14px;">Yuk pilih makanan dari 10 gerai kantin!</p><button class="btn btn-primary" onclick="nav('screen-home')">Lihat Menu</button></div>`;
+      document.getElementById('cartSummaryCard').style.display = 'none';
+      return;
+    }
+    document.getElementById('cartSummaryCard').style.display = 'block';
+    let totalQty = 0, totalRp = 0;
+    wrap.innerHTML = state.cart.map((item, idx) => {
+      const f = FOODS.find(x => x.id === item.foodId);
+      const g = GERAIS.find(x => x.id === f.geraiId);
+      totalQty += item.qty;
+      totalRp += f.price * item.qty;
+      return `
+        <div class="card" style="display:flex; align-items:center; gap:12px;">
+          <div class="cart-thumb">
+            <img src="${f.img}" onerror="this.onerror=null;this.src='${fallbackImg(f.name)}';" alt="${f.name}" />
+          </div>
+          <div style="flex:1;">
+            <strong style="font-size:14px;">${f.name}</strong>
+            <div style="font-size:11px; color:var(--muted);">${g.name}</div>
+            <div style="font-size:13px; font-weight:800; color:var(--primary); margin-top:2px;">${formatRp(f.price * item.qty)}</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <button class="btn-back" style="width:30px; height:30px;" onclick="updateCartItem(${idx}, -1)">−</button>
+            <strong>${item.qty}</strong>
+            <button class="btn-back" style="width:30px; height:30px;" onclick="updateCartItem(${idx}, 1)">+</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+    document.getElementById('cartTotalItems').textContent = totalQty + ' item';
+    document.getElementById('cartSubtotal').textContent = formatRp(totalRp);
+  }
+
+  function updateCartItem(idx, delta) {
+    state.cart[idx].qty += delta;
+    if (state.cart[idx].qty <= 0) state.cart.splice(idx, 1);
+    saveState();
+    renderCart();
+  }
+
+  function goToOrderOptions() {
+    selectServiceType(state.serviceType || 'Makan di Tempat');
+    nav('screen-options');
+  }
+
+  function selectServiceType(type) {
+    state.serviceType = type;
+    document.getElementById('optDine').className = 'btn btn-sm ' + (type === 'Makan di Tempat' ? 'btn-primary' : 'btn-outline');
+    document.getElementById('optDeliv').className = 'btn btn-sm ' + (type === 'Pesan Antar' ? 'btn-primary' : 'btn-outline');
+    document.getElementById('optTake').className = 'btn btn-sm ' + (type === 'Ambil Sendiri' ? 'btn-primary' : 'btn-outline');
+    document.getElementById('tableField').style.display = type === 'Makan di Tempat' ? 'block' : 'none';
+    document.getElementById('addressField').style.display = type === 'Pesan Antar' ? 'block' : 'none';
+  }
+
+  function getCheckoutTotals() {
+    let subtotal = 0;
+    state.cart.forEach(c => {
+      const f = FOODS.find(x => x.id === c.foodId);
+      if (f) subtotal += f.price * c.qty;
+    });
+    const ongkir = state.serviceType === 'Pesan Antar' ? 3000 : 0;
+    return { subtotal, ongkir, total: subtotal + ongkir };
+  }
+
+  function renderCheckout() {
+    state.tableNo = document.getElementById('inputTable').value || 'Meja No. 12';
+    state.address = document.getElementById('inputAddress').value || 'Gedung Kampus';
+    state.notes = document.getElementById('inputNotes').value || '-';
+
+    const { ongkir, total } = getCheckoutTotals();
+    const rows = state.cart.map(c => {
+      const f = FOODS.find(x => x.id === c.foodId);
+      return `<div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px;"><span>${f.name} x${c.qty}</span><strong>${formatRp(f.price * c.qty)}</strong></div>`;
+    }).join('');
+    const locText = state.serviceType === 'Makan di Tempat' ? state.tableNo : (state.serviceType === 'Pesan Antar' ? state.address : 'Ambil di Gerai');
+    document.getElementById('checkoutContent').innerHTML = `
+      <div class="card">
+        <div style="font-size:12px; color:var(--muted);">Lokasi / Metode Layanan</div>
+        <strong style="font-size:14px;">${state.serviceType} • ${locText}</strong>
+      </div>
+      <div class="card">
+        <strong style="font-size:14px; display:block; margin-bottom:10px;">Ringkasan Pesanan</strong>
+        ${rows}
+        <div style="display:flex; justify-content:space-between; font-size:13px; color:var(--muted); border-top:1px solid var(--border); padding-top:8px; margin-top:8px;">
+          <span>Biaya Antar</span><span>${formatRp(ongkir)}</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size:16px; margin-top:8px;">
+          <strong>Total Pembayaran</strong><strong style="color:var(--primary);">${formatRp(total)}</strong>
+        </div>
+      </div>
+      <div class="card">
+        <div style="font-size:12px; color:var(--muted);">Catatan Pesanan</div>
+        <div style="font-size:13px; font-weight:600; margin-top:2px;">${state.notes}</div>
+      </div>
+      <button class="btn btn-primary" onclick="nav('screen-payment')">Pilih Metode Pembayaran</button>
+    `;
+  }
+
+  function buildQrisSvg(seedText) {
+    let hash = 2166136261;
+    for (let i = 0; i < seedText.length; i++) {
+      hash ^= seedText.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    const size = 21;
+    let rects = '';
+    const isFinder = (r, c) => (r < 7 && c < 7) || (r < 7 && c >= size - 7) || (r >= size - 7 && c < 7);
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        if (isFinder(r, c)) continue;
+        const bit = ((hash >>> ((r * size + c) % 24)) ^ (r * 7 + c * 13)) & 1;
+        if (bit) rects += `<rect x="${c}" y="${r}" width="1" height="1" fill="#0F172A"/>`;
+      }
+    }
+    const finder = (x, y) => `
+      <rect x="${x}" y="${y}" width="7" height="7" fill="#0F172A"/>
+      <rect x="${x+1}" y="${y+1}" width="5" height="5" fill="#fff"/>
+      <rect x="${x+2}" y="${y+2}" width="3" height="3" fill="#0F172A"/>
+    `;
+    return `<svg viewBox="0 0 ${size} ${size}" width="100%" height="100%" shape-rendering="crispEdges">
+      <rect width="${size}" height="${size}" fill="#fff"/>
+      ${finder(0,0)}${finder(size-7,0)}${finder(0,size-7)}${rects}
+    </svg>`;
+  }
+
+  function renderPaymentDetails() {
+    const checkedRadio = document.querySelector('input[name="payMethod"]:checked');
+    const method = checkedRadio ? checkedRadio.value : 'QRIS';
+    const { total } = getCheckoutTotals();
+
+    document.querySelectorAll('input[name="payMethod"]').forEach(r => {
+      const label = r.closest('label');
+      if (label) label.style.borderColor = r.checked ? 'var(--primary)' : 'var(--border)';
+    });
+
+    document.getElementById('payTotalText').textContent = formatRp(total);
+    document.getElementById('qrisAmount').textContent = formatRp(total);
+    document.getElementById('qrisSvgWrap').innerHTML = buildQrisSvg(`KANTINKU-${total}-${state.serviceType}`);
+
+    document.getElementById('panelQris').style.display = method === 'QRIS' ? 'block' : 'none';
+    document.getElementById('panelBank').style.display = method === 'Transfer Bank' ? 'block' : 'none';
+    document.getElementById('panelEwallet').style.display = method === 'E-Wallet' ? 'block' : 'none';
+
+    const bankKey = document.getElementById('bankSelect').value;
+    const bank = PAYMENT_DESTINATIONS.banks[bankKey];
+    document.getElementById('bankAccountNo').textContent = bank.account;
+    document.getElementById('bankHolder').textContent = `a.n. ${bank.holder}`;
+
+    const ewKey = document.getElementById('ewalletSelect').value;
+    const ew = PAYMENT_DESTINATIONS.ewallets[ewKey];
+    document.getElementById('ewalletPhoneNo').textContent = ew.phone;
+    document.getElementById('ewalletHolder').textContent = `a.n. ${ew.holder}`;
+  }
+
+  function processPayment() {
+    const payMethod = document.querySelector('input[name="payMethod"]:checked').value;
+    let payDestination = 'Kasir / Kurir KantinKu';
+    if (payMethod === 'QRIS') {
+      payDestination = 'QRIS KANTINKU OFFICIAL (ID1026394857201)';
+    } else if (payMethod === 'Transfer Bank') {
+      const b = document.getElementById('bankSelect').value;
+      payDestination = `${b} ${PAYMENT_DESTINATIONS.banks[b].account} a.n. ${PAYMENT_DESTINATIONS.banks[b].holder}`;
+    } else if (payMethod === 'E-Wallet') {
+      const e = document.getElementById('ewalletSelect').value;
+      payDestination = `${e} ${PAYMENT_DESTINATIONS.ewallets[e].phone} a.n. ${PAYMENT_DESTINATIONS.ewallets[e].holder}`;
+    }
+
+    let firstGerai = 1;
+    const items = state.cart.map((c, i) => {
+      const f = FOODS.find(x => x.id === c.foodId);
+      if (i === 0 && f) firstGerai = f.geraiId;
+      return { name: f.name, qty: c.qty, price: f.price * c.qty };
+    });
+    const { total } = getCheckoutTotals();
+    const orderId = '#KK' + Math.floor(100000 + Math.random() * 900000);
+    const locText = state.serviceType === 'Makan di Tempat' ? `${state.serviceType} (${state.tableNo})` : state.serviceType;
+
+    activeOrder = {
+      id: orderId,
+      items,
+      total,
+      mode: locText,
+      payMethod,
+      payDestination,
+      status: 'Diproses',
+      geraiId: firstGerai,
+      date: 'Baru saja'
+    };
+    state.orders.unshift(activeOrder);
+    state.cart = [];
+    saveState();
+
+    document.getElementById('successReceipt').innerHTML = `
+      <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span style="color:var(--muted);">Nomor Pesanan</span><strong>${orderId}</strong></div>
+      <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span style="color:var(--muted);">Metode Bayar</span><strong>${payMethod}</strong></div>
+      <div style="display:flex; justify-content:space-between; margin-bottom:8px; gap:12px;"><span style="color:var(--muted);">Tujuan Bayar</span><strong style="text-align:right; font-size:12px;">${payDestination}</strong></div>
+      <div style="display:flex; justify-content:space-between;"><span style="color:var(--muted);">Total Dibayar</span><strong style="color:var(--primary);">${formatRp(total)}</strong></div>
+    `;
+    nav('screen-success');
+  }
+
+  function renderStatus() {
+    const o = activeOrder || state.orders[0];
+    if (!o) return;
+    document.getElementById('statusContent').innerHTML = `
+      <div class="card">
+        <div class="stepper">
+          <div class="step done"><div class="step-circle">✓</div><span>Dipesan</span></div>
+          <div class="step done"><div class="step-circle">🍳</div><span>Diproses</span></div>
+          <div class="step done"><div class="step-circle">🛵</div><span>Diantar</span></div>
+          <div class="step ${o.status === 'Selesai' ? 'done' : ''}"><div class="step-circle">★</div><span>Selesai</span></div>
+        </div>
+        <div style="text-align:center;">
+          <strong style="font-size:15px;">Pesanan Sedang Disiapkan & Diantar</strong>
+          <div style="font-size:12px; color:var(--muted); margin-top:4px;">Estimasi tiba: 10 - 15 menit • ${o.mode}</div>
+        </div>
+      </div>
+      <div class="card">
+        <strong style="font-size:14px; display:block; margin-bottom:8px;">Detail Pesanan (${o.id})</strong>
+        ${o.items.map(i => `<div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px;"><span>${i.name} x${i.qty}</span><strong>${formatRp(i.price)}</strong></div>`).join('')}
+        <div style="display:flex; justify-content:space-between; border-top:1px solid var(--border); padding-top:8px; margin-top:8px;">
+          <strong>Total</strong><strong style="color:var(--primary);">${formatRp(o.total)}</strong>
+        </div>
+      </div>
+      <button class="btn btn-primary" style="margin-bottom:10px;" onclick="nav('screen-track')">🗺️ Lacak Lokasi Kurir di Peta</button>
+      <button class="btn btn-outline" onclick="openChatWithGerai(${o.geraiId})">💬 Chat Penjual Gerai</button>
+    `;
+  }
+
+  function initMap() {
+    setTimeout(() => {
+      const kantinCoords = [3.5625, 98.6565];
+      const userCoords = [3.5662, 98.6602];
+      if (!leafletMap) {
+        leafletMap = L.map('mapContainer').setView([3.5643, 98.6583], 15);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(leafletMap);
+        L.marker(kantinCoords).addTo(leafletMap).bindPopup('<b>KantinKu Pusat (10 Gerai)</b>').openPopup();
+        L.marker(userCoords).addTo(leafletMap).bindPopup('<b>Lokasi Tujuan Anda</b>');
+        L.polyline([kantinCoords, [3.5645, 98.6580], userCoords], { color: '#1E88E5', weight: 5 }).addTo(leafletMap);
+        courierMarker = L.marker(kantinCoords).addTo(leafletMap).bindPopup('🛵 Kurir Budi');
+      } else {
+        leafletMap.invalidateSize();
+      }
+      let step = 0;
+      if (courierTimer) clearInterval(courierTimer);
+      courierTimer = setInterval(() => {
+        step = (step + 1) % 20;
+        const lat = kantinCoords[0] + (userCoords[0] - kantinCoords[0]) * (step / 20);
+        const lng = kantinCoords[1] + (userCoords[1] - kantinCoords[1]) * (step / 20);
+        if (courierMarker) courierMarker.setLatLng([lat, lng]);
+      }, 1200);
+    }, 150);
+  }
+
+  function locateMyGPS() {
+    if (!navigator.geolocation) return showToast('Browser tidak mendukung GPS');
+    showToast('Mendeteksi lokasi GPS Anda...');
+    navigator.geolocation.getCurrentPosition(pos => {
+      const { latitude, longitude } = pos.coords;
+      if (leafletMap) {
+        leafletMap.setView([latitude, longitude], 16);
+        L.marker([latitude, longitude]).addTo(leafletMap).bindPopup('📍 Lokasi GPS Anda Saat Ini').openPopup();
+      }
+      showToast('Lokasi GPS ditemukan!');
+    }, () => showToast('Izin lokasi ditolak, menggunakan peta default'));
+  }
+
+  function openExternalGoogleMaps() {
+    window.open('https://www.google.com/maps/search/?api=1&query=Kantin+Kampus', '_blank');
+  }
+
+  function completeActiveOrder() {
+    if (activeOrder) activeOrder.status = 'Selesai';
+    saveState();
+    const o = activeOrder || state.orders[0];
+    document.getElementById('doneSummary').innerHTML = `
+      <div style="display:flex; justify-content:space-between; margin-bottom:6px;"><span style="color:var(--muted);">No. Pesanan</span><strong>${o.id}</strong></div>
+      <div style="display:flex; justify-content:space-between; margin-bottom:6px;"><span style="color:var(--muted);">Total</span><strong style="color:var(--primary);">${formatRp(o.total)}</strong></div>
+      <div style="display:flex; justify-content:space-between;"><span style="color:var(--muted);">Layanan</span><strong>${o.mode}</strong></div>
+    `;
+    nav('screen-done');
+  }
+
+  function setStars(n) {
+    selectedStars = n;
+    document.querySelectorAll('#starRow .star').forEach((s, idx) => s.classList.toggle('active', idx < n));
+  }
+
+  function submitReview() {
+    showToast(`Terima kasih! Ulasan ${selectedStars}★ tersimpan.`);
+    nav('screen-orders');
+  }
+
+  function renderOrdersHistory() {
+    document.getElementById('ordersHistoryList').innerHTML = state.orders.map(o => `
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <strong>${o.id}</strong>
+          <span style="background:${o.status==='Selesai'?'var(--success-bg)':'var(--primary-light)'}; color:${o.status==='Selesai'?'var(--success)':'var(--primary)'}; padding:3px 9px; border-radius:8px; font-size:11px; font-weight:700;">${o.status}</span>
+        </div>
+        <div style="font-size:13px; margin-bottom:4px;">${o.items.map(i => `${i.name} (${i.qty}x)`).join(', ')}</div>
+        ${o.payDestination ? `<div style="font-size:11px; color:var(--muted); margin-top:4px;">Bayar via: <b>${o.payDestination}</b></div>` : ''}
+        <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-top:8px;">
+          <span>${o.mode} • ${o.date}</span>
+          <strong style="color:var(--primary); font-size:14px;">${formatRp(o.total)}</strong>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function openChatWithGerai(geraiId) {
+    activeChatGerai = geraiId || 1;
+    nav('screen-chat');
+  }
+
+  function switchChatGerai(val) {
+    activeChatGerai = parseInt(val, 10);
+    renderChat();
+  }
+
+  function renderChat() {
+    const sel = document.getElementById('chatGeraiSelect');
+    sel.innerHTML = GERAIS.map(g => `<option value="${g.id}" ${g.id === activeChatGerai ? 'selected' : ''}>Gerai ${g.id}</option>`).join('');
+    const g = GERAIS.find(x => x.id === activeChatGerai) || GERAIS[0];
+    document.getElementById('chatGeraiName').textContent = g.name;
+
+    if (!state.chats[activeChatGerai]) {
+      state.chats[activeChatGerai] = [{ from: 'seller', text: `Halo kak! Selamat datang di ${g.name}. Ada yang bisa kami bantu?`, time: 'Baru saja' }];
+    }
+    const box = document.getElementById('chatMessages');
+    box.innerHTML = state.chats[activeChatGerai].map(m => `
+      <div class="msg ${m.from === 'buyer' ? 'msg-buyer' : 'msg-seller'}">
+        <div>${m.text}</div>
+        <div class="msg-time">${m.time}</div>
+      </div>
+    `).join('');
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function sendChat() {
+    const input = document.getElementById('chatInput');
+    const txt = input.value.trim();
+    if (!txt) return;
+    const now = new Date().toTimeString().slice(0,5);
+    state.chats[activeChatGerai].push({ from: 'buyer', text: txt, time: now });
+    input.value = '';
+    saveState();
+    renderChat();
+
+    setTimeout(() => {
+      const g = GERAIS.find(x => x.id === activeChatGerai);
+      state.chats[activeChatGerai].push({
+        from: 'seller',
+        text: `Siap kak, pesanan di ${g.name} langsung kami proses sesuai catatan ya! 🙏`,
+        time: new Date().toTimeString().slice(0,5)
+      });
+      saveState();
+      if (document.getElementById('screen-chat').classList.contains('active')) renderChat();
+    }, 900);
+  }
+
+  function renderProfile() {
+    document.getElementById('profileName').textContent = state.user.name || 'Dafa Pratama';
+    document.getElementById('profileEmail').textContent = state.user.email || 'dafa@kantinku.id';
+    const sel = document.getElementById('sellerGeraiSelect');
+    sel.innerHTML = GERAIS.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
+  }
+
+  function toggleSellerMode() {
+    const checked = document.getElementById('sellerModeToggle').checked;
+    document.getElementById('sellerPanel').style.display = checked ? 'block' : 'none';
+  }
+
+  function sendAsSeller() {
+    const gId = parseInt(document.getElementById('sellerGeraiSelect').value, 10);
+    const txt = document.getElementById('sellerReplyInput').value.trim();
+    if (!txt) return;
+    if (!state.chats[gId]) state.chats[gId] = [];
+    state.chats[gId].push({ from: 'seller', text: txt, time: new Date().toTimeString().slice(0,5) });
+    document.getElementById('sellerReplyInput').value = '';
+    saveState();
+    showToast('Balasan penjual terkirim!');
+    openChatWithGerai(gId);
+  }
+
+  function resetDemoData() {
+    localStorage.removeItem('kantinku_state_v2');
+    location.reload();
+  }
+</script>
+</body>
+</html>
